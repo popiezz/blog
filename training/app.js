@@ -58,6 +58,7 @@ async function sync(){
     if(Object.keys(m).length)await sql('select ingest_daily('+lit(Object.values(m))+') as n');
     await garminDays();
   }catch(e){bad.push((e.server||'Garmin')+' '+why(e))}
+  try{$('statt').textContent='Reading Google Calendar';await calendars()}catch(e){bad.push((e.server||'Google Calendar')+' '+why(e))}
   try{const f=await toGarmin();if(f)bad.push(f)}catch(e){bad.push('Garmin upload: '+(e.server||'Garmin')+' '+why(e))}
   try{await load()}catch(e){bad.push('Supabase '+why(e))}
   show(bad.length?'Some data was not refreshed: '+bad.join('; ')+'.':'');
@@ -76,6 +77,14 @@ async function garminDays(){
   const q=(bb?.bodyBatteryValuesArray||[]).filter(v=>v[2]!=null),w=im?.weekly_data?.find(v=>v.week_start===iso(mon(now()))),r0=Array.isArray(rd)?rd[0]:rd;
   await save(y,{stats:keep('stats',ys),sleep:keep('sleep',yl)});
   if(!await save(t,{stats:keep('stats',st),sleep:keep('sleep',sl),readiness:keep('readiness',r0),hrv:keep('hrv',hv),status:keep('status',ts),intensity:keep('intensity',w),bb:q.length?q.filter((v,i)=>i%10===0||i===q.length-1).map(v=>[v[0],v[2]]):undefined}))throw new Error('no data for today')}
+/* The next 65 days of each calendar replace what the database holds for them. */
+async function calendars(){
+  const ids=D?.settings?.calendars;if(!ids)return;const a=iso(now()),z=iso(add(now(),65)),at=x=>x.dateTime||x.date;
+  for(const[c,id]of Object.entries({main:'',...ids})){const E=[];let tok;
+    do{const q=await call('Google Calendar','list_events',{...(id&&{calendarId:id}),startTime:a+'T00:00:00',endTime:z+'T00:00:00',pageSize:250,...(tok&&{pageToken:tok})});
+      if(!q||typeof q!=='object'||q.isError)throw new Error('no answer for '+c);
+      E.push(...(q.events||[]).filter(e=>e.status!=='cancelled').map(e=>[at(e.start),at(e.end),e.summary||'']));tok=q.nextPageToken}while(tok);
+    await sql(`select ingest_calendar('${c}','${a}','${z}',${lit(E)})`)}}
 /* Hevy workouts to Garmin. The database lists what is missing. A watch recording of the same session is reused, so its heart rate stays. */
 async function toGarmin(){
   const q=(await sql('select garmin_queue() as q'))[0].q;let failed=0;
@@ -142,6 +151,65 @@ function dose(x,p,and){
 function line(x){const p=prescribe(x),l=dose(x,p,'<br>');
   const q=D.last_ex[x.id],s=q&&q.s.map(s=>s[1]!=null?(s[0]?s[0]+'×':'')+s[1]:s[2]?s[2]+' s':s[0]?s[0]+' lb':'').filter(Boolean).join(', ');
   return `<li><b>${esc(x.t)}</b><span class="l num">${l}</span><span class="s">${esc(x.note||p.note||'')}</span><span class="s num">${s?'Last, '+fd(q.d)+': '+esc(s):'New'}</span></li>`}
+
+/* Calendar. Google events and bills both come from the database.
+   A bill with an alert follows the alerts calendar: its dates, and its amount when the alert differs by a dollar or more. */
+let month=null,pick=null;
+const cash=n=>'$'+Math.round(n).toLocaleString('en-CA'),cents=n=>n==null?'Varies':'$'+n.toLocaleString('en-CA',{minimumFractionDigits:2,maximumFractionDigits:2});
+const price=t=>{const m=t.match(/(\d[\d., ]*?)\s*\$/)||t.match(/\$\s*(\d[\d., ]*)/);if(!m)return null;const v=parseFloat(m[1].trim().replace(/[ .,](?=\d{3}(\D|$))/g,'').replace(',','.'));return v>=0?v:null};
+const EVERY={'2weeks':'Every 2 weeks',month:'Monthly','2months':'Every 2 months',alert:'From your alerts'};
+function rule(b,a,z){const o=[],t=dt(b.anchor);for(let i=0;i<999;i++){let d;if(b.every==='2weeks')d=add(t,14*i);else{const m=new Date(t.getFullYear(),t.getMonth()+i*(b.every==='2months'?2:1),1);d=new Date(m.getFullYear(),m.getMonth(),Math.min(t.getDate(),new Date(m.getFullYear(),m.getMonth()+1,0).getDate()))}d=iso(d);if(d>z)break;if(d>=a)o.push(d)}return o}
+/* Everything due from day a to day z, both included, oldest first. */
+function due(a,z){
+  const to=D.settings.calendar_to_alerts,al=(D.calendar||[]).filter(e=>e.c==='alerts'),used=new Set(),o=[];
+  for(const b of D.bills||[]){
+    if(b.alert&&to){const re=new RegExp(b.alert,'i'),E=al.filter(e=>re.test(e.t));if(!E.length)continue;
+      for(const e of E){used.add(e);const p=price(e.t),d=iso(add(dt(e.d),b.alert_offset||0));o.push({d,b,v:p!=null&&(b.amount==null||Math.abs(p-b.amount)>=1)?p:b.amount})}
+      const last=iso(add(dt(to),b.alert_offset||0));if(z>=last)for(const d of rule(b,last,z))o.push({d,b,v:b.amount})}
+    else for(const d of rule(b,a,z))o.push({d,b,v:b.amount})}
+  for(const e of al)if(!used.has(e)){const v=price(e.t);if(v!=null){const n=e.t.replace(/\s*[-|:]?\s*(\$\s*[\d., ]+|[\d., ]+\$)\s*/,' ').trim()||e.t;o.push({d:e.d,v,b:{key:'alert:'+n,name:n,short:n,every:'alert',alert:'.',counts:true}})}}
+  return o.filter(x=>x.d>=a&&x.d<=z).sort((x,y)=>x.d<y.d?-1:x.d>y.d?1:0)}
+const billed=e=>price(e.t)!=null||(D.bills||[]).some(b=>b.alert&&new RegExp(b.alert,'i').test(e.t));
+const hour=t=>{const[h,m]=t.split(':').map(Number);return(h%12||12)+(m?':'+pad(m):'')+(h<12?' AM':' PM')};
+/* One day's entries: workout, home session, bill, card payment, other event. */
+function entries(d,money){
+  const T=iso(now()),E=(D.calendar||[]).filter(e=>e.d<=d&&e.u>=d),W=D.week_sessions.filter(x=>x[0]===d),o=W.map(x=>({k:'w',n:x[2],s:x[2],r:'Done'}));
+  for(const e of E.filter(e=>e.c==='gym')){const n=e.t.replace(/^(gym|home)\s*[-|:]\s*/i,''),p=/prehab|mobility/i.test(n);if(p||!W.length)o.push({k:p?'p':'w',n,s:p?'Prehab':n,r:d>=T&&e.at?hour(e.at):''})}
+  o.sort((a,b)=>'wp'.indexOf(a.k)-'wp'.indexOf(b.k));
+  for(const x of money.filter(x=>x.d===d))o.push(x.b.counts?{k:'b',n:x.b.name,s:x.b.short,r:x.v==null?'varies':cash(x.v),f:cents(x.v)}:{k:'v',n:x.b.name+', about this date',s:x.b.short,r:'about',f:''});
+  for(const e of E)if(e.c==='main'||e.c==='alerts'&&!billed(e))o.push({k:'o',n:e.t,s:e.t,r:e.at&&e.d===d?hour(e.at):''});
+  return o}
+const mstart=d=>new Date(d.getFullYear(),d.getMonth(),1),long=d=>d.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+/* Months that are fully synced, plus the current one. */
+function span(){const t=mstart(add(mon(now()),6)),f=(D.calendar||[])[0],to=['main','gym','alerts'].map(c=>D.settings['calendar_to_'+c]).filter(Boolean).sort()[0];let a=f?mstart(dt(f.d)):t,z=t;if(a>t)a=t;if(to){const e=mstart(dt(to));e.setMonth(e.getMonth()-1);if(e>z)z=e}return{t,a,z}}
+function turn(n){const m=month||span().t;month=new Date(m.getFullYear(),m.getMonth()+n,1);grid()}
+function grid(){
+  const S=span();if(!month||month<S.a||month>S.z)month=S.t;
+  const T=iso(now()),a=mon(month),z=add(mon(new Date(month.getFullYear(),month.getMonth()+1,0)),6),M=due(iso(a),iso(z));
+  $('cm').textContent=month.toLocaleDateString('en-US',{month:'long',year:'numeric'});$('cprev').disabled=month<=S.a;$('cnext').disabled=month>=S.z;
+  let h=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d=>`<div class="wd">${d}</div>`).join('');
+  for(let d=a;d<=z;d=add(d,1)){const k=iso(d),E=entries(k,M),t=k===T,n=d.getDate(),out=d.getMonth()!==month.getMonth(),full=t?'Today':+d===+a||n===1?fd(k).replace('.',''):n;
+    h+=`<div class="dy${t?' t':''}${k<T?' past':''}${out?' out':''}"><button class="hit" data-d="${k}" aria-label="${long(d)}, ${E.length?E.length+(E.length===1?' entry':' entries'):'nothing'}"></button><span class="n"><span class="wide">${full}</span><span class="tiny">${n}</span></span><div class="ev">${E.map(e=>`<div class="k-${e.k}" title="${esc(e.n+(e.f||e.r?', '+(e.f||e.r):''))}"><span>${esc(e.s)}</span><b>${esc(e.r)}</b></div>`).join('')}</div><div class="dots">${E.filter(e=>'wp'.includes(e.k)).slice(0,1).map(e=>`<i class="k-${e.k}"></i>`).join('')}<span>${E.filter(e=>'bvo'.includes(e.k)).slice(0,4).map(e=>`<i class="k-${e.k}"></i>`).join('')}</span></div></div>`}
+  $('cg').innerHTML=h}
+/* Phone only: the next 7 days, or the day that was tapped. */
+function agenda(){
+  const T=now(),D0=pick?[dt(pick)]:Array.from({length:7},(_,i)=>add(T,i+1)),M=due(iso(D0[0]),iso(D0.at(-1)));
+  const H=D0.map(d=>[d,entries(iso(d),M)]).filter(x=>x[1].length||pick).map(([d,E])=>`<div class="ag"><div>${d.toLocaleDateString('en-US',{weekday:'short'})}<b>${d.getDate()}</b></div><ul>${E.map(e=>`<li class="k-${e.k}"><i></i><span>${esc(e.n)}</span><b>${esc(e.f??e.r)}</b></li>`).join('')||'<li class="mut">Nothing planned</li>'}</ul></div>`).join('');
+  $('cag').innerHTML=head(pick?long(D0[0]):'Next 7 days',pick?'<button id="cback">Next 7 days</button>':'')+(H||'<p class="mut">Nothing planned.</p>')}
+function calendar(){
+  const T=now(),t=iso(T),e=iso(add(T,30)),sun=iso(add(mon(T),6)),M=due(t,e).filter(x=>x.b.counts),sum=a=>a.reduce((n,x)=>n+(x.v||0),0),wk=sum(due(t,sun).filter(x=>x.b.counts)),A=sum(M);
+  $('ch1').textContent=wk?cash(wk)+' in bills left this week':'No bills left this week';$('cdate').textContent=long(T);
+  grid();agenda();
+  const W=[];for(let w=mon(T);iso(w)<=e;w=add(w,7)){const a=iso(w)<t?t:iso(w),z=iso(add(w,6));W.push([a,sum(M.filter(x=>x.d>=a&&x.d<=z))])}
+  const X=Math.max(...W.map(x=>x[1]),1),acc=[['Save','From Save, your savings account'],['Online','On Online, your credit card'],[null,'Account not set']].map(([k,n])=>[n,sum(M.filter(x=>(x.b.account||null)===k))]).filter((x,i)=>i<2||x[1]),vary=M.filter(x=>x.v==null).map(x=>x.b.short.toLowerCase());
+  $('cmon').innerHTML=`<h2>Bills, next 30 days</h2><div><span class="fig" style="font-size:72px">${cash(A)}</span><p class="mut">${long(T).split(', ')[1]} to ${long(add(T,30)).split(', ')[1]}. Leaves out ${vary.length?[...new Set(vary)].join(' and ')+', which varies, and ':''}the credit card payment, so nothing counts twice.</p></div>
+  <div class="acc">${acc.map(([n,v])=>`<div><div class="sp"><span>${n}</span><b>${cash(v)}</b></div>${me(A?v/A*100:0)}</div>`).join('')}</div>
+  <div class="wks"><p class="mut">By week, starting</p><div class="cols">${W.map(([d,v])=>`<div><b>${cash(v)}</b><i style="height:${Math.max(2,v/X*(innerWidth<760?120:210))}px"></i>${fd(d).replace('.','')}</div>`).join('')}</div></div>`;
+  const far=due(t,iso(add(T,70))),L=[];for(const x of far)if(x.b.counts&&!L.some(y=>y.b.key===x.b.key))L.push(x);
+  const rem=b=>!b.alert?'No':b.alert_offset===1?'Yes, a day before':b.alert_offset?'Yes, '+pl(b.alert_offset,'day')+' before':'Yes';
+  $('cbt').innerHTML=L.map(({d,b,v})=>`<tr><th scope="row">${esc(b.name)}</th><td>${fd(d).replace('.','')}</td><td class="r">${cents(v)}</td><td>${EVERY[b.every]}</td><td>${esc(b.account||'Not set')}</td><td class="${b.alert?'':'mut'}">${rem(b)}</td></tr>`).join('');
+  $('cbl').innerHTML=L.map(({d,b,v})=>`<li><span>${esc(b.name)}<small>${EVERY[b.every]}${b.account?', '+esc(b.account):''}</small></span><b>${cents(v)}<small>${fd(d).replace('.','')}</small></b></li>`).join('');
+}
 
 /* drawing */
 function barbell(lb){
@@ -321,7 +389,7 @@ function history(){
   $('hl').innerHTML=H.map(w=>`<details><summary><b>${esc(w.title)}</b><span class="mut">${new Date(w.start).toLocaleDateString('en-CA',{weekday:'short',month:'short',day:'numeric',year:'numeric'})}, ${w.min} min</span></summary><ul class="exs">${(w.ex||[]).map(e=>`<li><b>${esc(e.t)}</b><span class="s">${e.s.filter(s=>s[0]!=='w').map(s=>(s[1]?s[1]+' × ':'')+(s[2]??(s[3]?s[3]+' s':s[4]?s[4]+' m':'–'))).map(esc).join('<br>')}</span></li>`).join('')}</ul></details>`).join('')||`<p class="mut">No match in the ${hist.length} loaded. Load older ones to search further back.</p>`;
   $('more').hidden=hist.length>=D.count;
 }
-const V={home,body,progress(){progress();gaps()},plan,history},OLD={today:'home',gaps:'progress'};
+const V={home,calendar,body,progress(){progress();gaps()},plan,history},OLD={today:'home',gaps:'progress'};
 function draw(){if(!D)return;$('wait').hidden=true;const g=location.hash.slice(1),h=OLD[g]||g,v=V[h]?h:'home';for(const k in V)$(k).hidden=k!==v;for(const a of document.querySelectorAll('nav a'))a.hash==='#'+v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');V[v]();if(v==='progress')tform()}
 
 /* Hevy update */
@@ -358,6 +426,7 @@ $('tf').onsubmit=async e=>{e.preventDefault();const s=D.standards.find(s=>s.key=
   if(!(v>0)||!/^\d{4}-\d\d-\d\d$/.test(d)){m.textContent=s.unit==='time'?'Enter a time such as 11:45, and a date.':'Enter a whole number of reps, and a date.';return}
   if(!mcp&&!sb){m.textContent='Still connecting. Try again in a moment.';return}
   m.textContent='Saving';try{await api.test(s.key,d,v);$('tv').value='';await load();m.textContent='Saved.'}catch(x){m.textContent='Not saved. Supabase '+why(x)+'.'}};
+$('cg').onclick=e=>{const b=e.target.closest('[data-d]');if(b){pick=b.dataset.d;agenda();$('cag').scrollIntoView({block:'nearest',behavior:'smooth'})}};$('cag').onclick=e=>{if(e.target.closest('#cback')){pick=null;agenda()}};$('cprev').onclick=()=>turn(-1);$('cnext').onclick=()=>turn(1);
 addEventListener('hashchange',()=>{draw();scrollTo(0,0)});
 let rt,rw=0;const ro=new ResizeObserver(()=>{if(innerWidth===rw)return;rw=innerWidth;clearTimeout(rt);rt=setTimeout(()=>{if(!D)return;if(!$('progress').hidden)progress();else if(!$('body').hidden)body();else if(!$('home').hidden)home()},120)});ro.observe(document.body);
 
@@ -388,7 +457,7 @@ async function portal(){
   const enter=async()=>{gate(false);$('out').hidden=false;$('syncb').hidden=false;$('syncb').disabled=false;fromCache();
     try{await load();stamp()}catch(e){$('statt').textContent='Not connected';show('Supabase '+why(e)+'.');return}
     const again=e=>{const k=e?.new?.key;clearTimeout(timer);timer=setTimeout(()=>load().then(()=>{const n=D.settings.sync_note;if(waiting){if(D.settings.synced_at!==waiting.at||k==='sync_note')settle(n);return}stamp();show(n)}).catch(e=>show('The update did not load: '+why(e)+'.')),1200)};
-    if(chan)sb.removeChannel(chan);chan=sb.channel('training');for(const table of['workouts','activities','daily_metrics','test_results','plan_sessions','settings'])chan.on('postgres_changes',{event:'*',schema:'public',table},again);
+    if(chan)sb.removeChannel(chan);chan=sb.channel('training');for(const table of['workouts','activities','daily_metrics','test_results','plan_sessions','settings','bills'])chan.on('postgres_changes',{event:'*',schema:'public',table},again);
     let was=false;chan.subscribe(s=>{const on=s==='SUBSCRIBED';$('stat').classList.toggle('live',on);if(on&&was)again();if(on)was=true;if(!on&&D&&!waiting)$('statt').textContent='Reconnecting'; else if(on&&!waiting)stamp()})};
   const{data}=await sb.auth.getSession();if(data.session)enter();else gate(true);
   $('login').onsubmit=async e=>{e.preventDefault();const b=$('lgb');b.disabled=true;$('lgm').textContent='';const{error}=await sb.auth.signInWithPassword({email:$('em').value.trim(),password:$('pw').value});b.disabled=false;

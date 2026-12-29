@@ -23,6 +23,7 @@
 <header>
   <nav aria-label="Views">
     <a href="#home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Home</a>
+    <a href="#calendar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.500h16v13.500H4zM4 11h16M8 3.500v5M16 3.500v5"/></svg>Calendar</a>
     <a href="#body"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-8-4.8-8-10.2A4.3 4.3 0 0 1 12 7.5a4.3 4.3 0 0 1 8 2.3C20 15.2 12 20 12 20z"/></svg>Body</a>
     <a href="#progress"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l5-6 4 3 7-9M15 5h5v5"/></svg>Progress</a>
     <a href="#plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>Plan</a>
@@ -52,6 +53,17 @@
     <section class="card" id="hac"></section>
   </div>
   <section class="card" id="cbox" hidden><h2>Cardio this week</h2><p class="mut" id="cst"></p><ul class="todo" id="todo"></ul></section>
+</main>
+
+<main id="calendar" hidden>
+  <div class="top"><h1 id="ch1"></h1><p class="mut" id="cdate"></p></div>
+  <section class="card mo"><div class="mh"><h2 id="cm" aria-live="polite"></h2><div class="key"><span><i class="k-w"></i>Workout</span><span><i class="k-b"></i>Bill or subscription</span><span><i class="k-o"></i>Other event</span></div><div class="mv"><button id="cprev" aria-label="Previous month"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button id="cnext" aria-label="Next month"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div></div><div class="mg" id="cg"></div></section>
+  <section class="card ph" id="cag" aria-live="polite"></section>
+  <div class="flow">
+    <section class="card dark mny" id="cmon"></section>
+    <section class="card bl"><div><h2>Subscriptions and bills</h2><p class="mut">Dates follow your alerts calendar. The rest are projected from your bank statements.</p></div>
+    <div class="scroll wd6"><table class="bt"><thead><tr><th scope="col">Bill</th><th scope="col">Next</th><th scope="col" class="r">Amount</th><th scope="col">How often</th><th scope="col">Paid from</th><th scope="col">Alerts reminder</th></tr></thead><tbody id="cbt"></tbody></table></div><ul class="bll" id="cbl"></ul></section>
+  </div>
 </main>
 
 <main id="body" hidden>
