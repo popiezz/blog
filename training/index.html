@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Training tracker</title>
-<meta name="claude:search" content="A personal strength and cardio tracker laid out like a modern fitness app. It shows the next gym session with its load and a drawn barbell, a weekly ring, a training calendar, progress per lift, neglected movements and muscles, a self-adjusting plan and workout history. White cards on warm grey with a cobalt lead card. Also: workout dashboard, gym log, training portal.">
+<meta name="claude:search" content="A personal strength and cardio tracker laid out like a modern fitness app. It shows the next gym session with its load and a drawn barbell, a weekly ring, a training calendar, progress per lift, neglected movements and muscles, a self-adjusting plan and workout history. The home screen leads with Garmin readiness and Body Battery on a dark petrol panel, beside an orange card for the next gym session. Teal is the body, orange is training. Also: workout dashboard, gym log, training portal, recovery, sleep, HRV.">
 <meta name="robots" content="noindex,nofollow">
-<meta name="theme-color" content="#f3f2ef">
+<meta name="theme-color" content="#e3e9e9">
 <link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..700&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -20,47 +20,62 @@
 </form>
 
 <div id="app" class="app">
-<aside>
-  <div class="logo">Training</div>
+<header>
   <nav aria-label="Views">
-    <a href="#today"><svg viewBox="0 0 24 24"><path d="M3 12h18M6 8v8M9 6v12M15 6v12M18 8v8"/></svg>Today</a>
-    <a href="#progress"><svg viewBox="0 0 24 24"><path d="M4 17l5-6 4 3 7-9M15 5h5v5"/></svg>Progress</a>
-    <a href="#gaps"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><path d="M12 12h.01"/></svg>Gaps</a>
-    <a href="#plan"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>Plan</a>
-    <a href="#history"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg>History</a>
+    <a href="#home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Home</a>
+    <a href="#body"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-8-4.8-8-10.2A4.3 4.3 0 0 1 12 7.5a4.3 4.3 0 0 1 8 2.3C20 15.2 12 20 12 20z"/></svg>Body</a>
+    <a href="#progress"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l5-6 4 3 7-9M15 5h5v5"/></svg>Progress</a>
+    <a href="#plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>Plan</a>
+    <a href="#history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3.5 2M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 0 0 0-17"/></svg>History</a>
   </nav>
-  <div class="sync"><span id="stat" role="status"><i class="dot"></i><span id="statt">Opening</span></span><button id="syncb" disabled hidden>Sync now</button><button id="out" hidden>Sign out</button></div>
-</aside>
+  <div class="sync"><span id="stat" role="status"><i class="dot"></i><span id="statt">Opening</span></span><button id="syncb" disabled hidden>Sync now</button><button id="out" class="quiet" hidden>Sign out</button></div>
+</header>
 <div class="body">
 <div id="msg" role="alert" hidden></div>
 
 <main id="wait"><h1>Loading your training</h1><p class="mut" id="waitp"></p></main>
 
-<main id="today" hidden>
-  <div class="grid">
-    <section class="card hero"><div class="ht"><div><p id="nxw"></p><h1 id="nx"></h1></div><div class="load" id="nxl"></div></div><div id="bar"></div></section>
-    <section class="card wk"><h2>This week</h2><div class="ringw"><div id="ring"></div><div><b id="wkn"></b><p class="mut" id="wkp"></p></div></div><div class="days" id="days"></div></section>
-    <section class="card ses"><h2>Session</h2><p class="mut" id="nxn"></p><ul class="exs" id="exs"></ul></section>
-    <div class="col">
-      <section class="card"><h2>Next unlock</h2><p id="unl"></p><div class="pips" id="pips"></div></section>
-      <section class="card" id="cbox"><h2>Cardio this week</h2><p class="mut" id="cst"></p><ul class="todo" id="todo"></ul></section>
-      <section class="card"><h2>Food</h2><div class="kc"><b id="kc"></b><span class="mut">kcal a day</span></div><p class="mut" id="food"></p></section>
-    </div>
+<main id="home" hidden>
+  <div class="top"><h1 id="hl1"></h1><p class="mut" id="hdate"></p></div>
+  <div class="flow">
+    <section class="card dark" id="hero"></section>
+    <section class="card next" id="nxt"></section>
   </div>
+  <div class="flow">
+    <section class="card w2" id="hsl"></section>
+    <section class="card" id="hhrv"></section>
+    <section class="card" id="hrhr"></section>
+  </div>
+  <div class="flow">
+    <section class="card w15" id="hwk"></section>
+    <section class="card" id="hls"></section>
+    <section class="card" id="hac"></section>
+  </div>
+  <section class="card" id="cbox" hidden><h2>Cardio this week</h2><p class="mut" id="cst"></p><ul class="todo" id="todo"></ul></section>
+</main>
+
+<main id="body" hidden>
+  <h1 id="bh"></h1><p class="lead" id="bp"></p>
+  <section class="card" id="bsl"><h2>Sleep by night</h2><p class="mut" id="bslp"></p><div class="ch" id="bst"></div><div class="key"><span><i style="background:var(--deep)"></i>Deep</span><span><i style="background:var(--rem)"></i>REM</span><span><i style="background:var(--light)"></i>Light</span><span><i style="background:var(--awake)"></i>Awake</span></div></section>
+  <div class="grid two">
+    <section class="card"><h2>Overnight HRV</h2><p class="mut" id="bvp"></p><div class="ch" id="bv"></div></section>
+    <section class="card"><h2>Resting heart rate</h2><p class="mut" id="bqp"></p><div class="ch" id="bq"></div></section>
+    <section class="card"><h2>Training readiness</h2><p class="mut">Garmin&#39;s score each morning, out of 100.</p><div class="ch" id="br"></div></section>
+    <section class="card"><h2>Body Battery</h2><p class="mut">From the lowest to the highest point of each day.</p><div class="ch" id="bb"></div></section>
+    <section class="card"><h2>Steps</h2><p class="mut" id="bsp"></p><div class="ch" id="bs"></div></section>
+    <section class="card"><h2>Stress</h2><p class="mut">Day average, out of 100. Lower is calmer.</p><div class="ch" id="bx"></div></section>
+  </div>
+  <section class="card"><h2>VO2 max</h2><p class="mut" id="bop"></p><div class="ch" id="bo"></div></section>
 </main>
 
 <main id="progress" hidden>
   <h1 id="ph"></h1><p class="lead" id="pp"></p>
-  <section class="card"><h2>Training days, last 26 weeks</h2><div class="cal" id="cal"></div><div class="key"><span><i style="background:var(--blue)"></i>Lifting</span><span><i style="background:var(--sky)"></i>Cardio only</span><span><i style="background:var(--soft)"></i>Nothing</span></div></section>
+  <section class="card"><h2>Training days, last 26 weeks</h2><div class="cal" id="cal"></div><div class="key"><span><i style="background:var(--train)"></i>Lifting</span><span><i style="background:var(--light)"></i>Cardio only</span><span><i style="background:var(--soft)"></i>Nothing</span></div></section>
   <section class="lifts" id="lc" aria-label="Choose a lift"></section>
   <section class="card"><h2 id="lt"></h2><p class="mut" id="lp"></p><div class="ch" id="c2"></div></section>
   <section class="card"><h2>Sessions per week</h2><div class="ch" id="c1"></div></section>
   <section class="card" id="ccard"><h2>Cardio minutes per week</h2><p class="mut" id="cp"></p><div class="ch" id="c3"></div></section>
-  <section class="tiles" id="rt"></section>
-</main>
-
-<main id="gaps" hidden>
-  <h1 id="gh"></h1>
+  <h2 class="big" id="gh"></h2>
   <ul class="find" id="find"></ul>
   <div class="grid two">
     <section class="card"><h2>Days since you last did it</h2><p class="mut">Past 14 days counts as neglected.</p><div class="bars" id="since"></div><p class="mut sm" id="cn"></p></section>
