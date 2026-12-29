@@ -57,10 +57,32 @@ async function sync(){
     for(const x of v?.trend||[])if(!x.carried_forward)(m[x.date]??={date:x.date}).vo2_max=x.vo2_max;
     if(Object.keys(m).length)await sql('select ingest_daily('+lit(Object.values(m))+') as n');
   }catch(e){bad.push((e.server||'Garmin')+' '+why(e))}
+  try{const f=await toGarmin();if(f)bad.push(f)}catch(e){bad.push('Garmin upload: '+(e.server||'Garmin')+' '+why(e))}
   try{await load()}catch(e){bad.push('Supabase '+why(e))}
   show(bad.length?'Some data was not refreshed: '+bad.join('; ')+'.':'');
   busy=false;$('syncb').disabled=false;stamp();
 }
+/* Hevy workouts to Garmin. The database lists what is missing. A watch recording of the same session is reused, so its heart rate stays. */
+async function toGarmin(){
+  const q=(await sql('select garmin_queue() as q'))[0].q;let failed=0;
+  for(const w of q){$('statt').textContent='Sending '+w.name+' to Garmin';
+    try{
+      let id=w.garmin_id,watch=!!id;
+      if(!id){
+        const mins=x=>+x.slice(0,2)*60+ +x.slice(3,5),a=mins(w.start_time),b=a+w.duration_minutes;
+        const day=await call(GAR,'get_activities_by_date',{start_date:w.date,end_date:w.date,page_size:50});
+        if(!day||typeof day!=='object'&&!/no activities/i.test(day))throw new Error('no answer for that day');
+        const hit=(day.activities||[]).find(x=>{if(x.type!=='strength_training')return false;const c=mins(x.start_time.slice(11,16));return c<b&&c+x.duration_seconds/60>a});
+        if(hit){id=hit.id;watch=true}
+        else{const c=await call(GAR,'create_manual_activity',{type_key:'strength_training',date:w.date,start_time:w.start_time,duration_minutes:w.duration_minutes,activity_name:w.name,time_zone:'America/Toronto'});id=c?.activity?.activityId}
+        if(!/^\d+$/.test(String(id)))throw new Error('no activity id');
+        await sql(`update workouts set garmin_id=${id} where id='${w.workout_id}' returning id`)}
+      const put=async sets=>{const i={activity_id:id,sets};if(watch){const g=await call(GAR,'get_activity_exercise_sets',{activity_id:id});if((g?.exerciseSets||[]).filter(x=>x.setType==='ACTIVE').length===sets.length)i.keep_timing=true}const o=await call(GAR,'set_activity_exercise_sets',i);if(!o?.success)throw new Error(typeof o==='string'?o:JSON.stringify(o))};
+      try{await put(w.sets)}catch(e){if(!/invalid/i.test(e?.message||e))throw e;await put(w.sets.map(({exercise_name,...x})=>x))}
+      if(watch)await call(GAR,'set_activity_name',{activity_id:id,activity_name:w.name});
+      await sql(`select garmin_done('${w.workout_id}',${id})`);
+    }catch{failed++}}
+  return failed?pl(failed,'workout')+' did not reach Garmin and will be tried again':''}
 const stamp=()=>{const s=D?.settings?.synced_at;$('statt').textContent=(sb?'Live, data from ':'Synced ')+(s?new Date(s).toLocaleString('en-CA',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'an unknown time')};
 
 /* plan logic */
