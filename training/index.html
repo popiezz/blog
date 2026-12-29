@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Training tracker</title>
+<meta name="claude:search" content="A personal strength and cardio tracker laid out like a modern fitness app. It shows the next gym session with its load and a drawn barbell, a weekly ring, a training calendar, progress per lift, neglected movements and muscles, a self-adjusting plan and workout history. White cards on warm grey with a cobalt lead card. Also: workout dashboard, gym log, training portal.">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#f3f2ef">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon.png"><link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<form id="login" class="login" hidden>
+  <div class="lcard"><h1>Training</h1><p class="mut">Sign in to see your data.</p>
+  <label for="em">Email</label><input id="em" type="email" autocomplete="username" required>
+  <label for="pw">Password</label><input id="pw" type="password" autocomplete="current-password" required>
+  <button class="pri" id="lgb">Sign in</button><p id="lgm" class="err" role="alert"></p></div>
+</form>
+
+<div id="app" class="app">
+<aside>
+  <div class="logo">Training</div>
+  <nav aria-label="Views">
+    <a href="#today"><svg viewBox="0 0 24 24"><path d="M3 12h18M6 8v8M9 6v12M15 6v12M18 8v8"/></svg>Today</a>
+    <a href="#progress"><svg viewBox="0 0 24 24"><path d="M4 17l5-6 4 3 7-9M15 5h5v5"/></svg>Progress</a>
+    <a href="#gaps"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/><path d="M12 12h.01"/></svg>Gaps</a>
+    <a href="#plan"><svg viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>Plan</a>
+    <a href="#history"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/></svg>History</a>
+  </nav>
+  <div class="sync"><span id="stat" role="status"><i class="dot"></i><span id="statt">Opening</span></span><button id="syncb" disabled hidden>Sync now</button><button id="out" hidden>Sign out</button></div>
+</aside>
+<div class="body">
+<div id="msg" role="alert" hidden></div>
+
+<main id="wait"><h1>Loading your training</h1><p class="mut" id="waitp"></p></main>
+
+<main id="today" hidden>
+  <div class="grid">
+    <section class="card hero"><div class="ht"><div><p id="nxw"></p><h1 id="nx"></h1></div><div class="load" id="nxl"></div></div><div id="bar"></div></section>
+    <section class="card wk"><h2>This week</h2><div class="ringw"><div id="ring"></div><div><b id="wkn"></b><p class="mut" id="wkp"></p></div></div><div class="days" id="days"></div></section>
+    <section class="card ses"><h2>Session</h2><p class="mut" id="nxn"></p><ul class="exs" id="exs"></ul></section>
+    <div class="col">
+      <section class="card"><h2>Next unlock</h2><p id="unl"></p><div class="pips" id="pips"></div></section>
+      <section class="card" id="cbox"><h2>Cardio this week</h2><p class="mut" id="cst"></p><ul class="todo" id="todo"></ul></section>
+      <section class="card"><h2>Food</h2><div class="kc"><b id="kc"></b><span class="mut">kcal a day</span></div><p class="mut" id="food"></p></section>
+    </div>
+  </div>
+</main>
+
+<main id="progress" hidden>
+  <h1 id="ph"></h1><p class="lead" id="pp"></p>
+  <section class="card"><h2>Training days, last 26 weeks</h2><div class="cal" id="cal"></div><div class="key"><span><i style="background:var(--blue)"></i>Lifting</span><span><i style="background:var(--sky)"></i>Cardio only</span><span><i style="background:var(--soft)"></i>Nothing</span></div></section>
+  <section class="lifts" id="lc" aria-label="Choose a lift"></section>
+  <section class="card"><h2 id="lt"></h2><p class="mut" id="lp"></p><div class="ch" id="c2"></div></section>
+  <section class="card"><h2>Sessions per week</h2><div class="ch" id="c1"></div></section>
+  <section class="card" id="ccard"><h2>Cardio minutes per week</h2><p class="mut" id="cp"></p><div class="ch" id="c3"></div></section>
+  <section class="tiles" id="rt"></section>
+</main>
+
+<main id="gaps" hidden>
+  <h1 id="gh"></h1>
+  <ul class="find" id="find"></ul>
+  <div class="grid two">
+    <section class="card"><h2>Days since you last did it</h2><p class="mut">Past 14 days counts as neglected.</p><div class="bars" id="since"></div><p class="mut sm" id="cn"></p></section>
+    <section class="card"><h2>Hard sets per muscle, per week</h2><p class="mut">Assisting muscles count half. The line marks 10 sets.</p><div class="seg" id="mc"></div><div class="bars" id="mus"></div></section>
+  </div>
+  <section class="card"><h2>Performance standards</h2><p class="mut">Conditioning marks are the Navy screening-test minimum and elevated scores; that swim is sidestroke or breaststroke. Strength marks are multiples of 160 lb bodyweight, set for this plan.</p><div class="stds" id="std"></div>
+  <form id="tf"><h3>Log a test</h3><div class="row"><label>Test<select id="tk"></select></label><label><span id="tvl">Result</span><input id="tv" autocomplete="off"></label><label>Date<input id="td" type="date"></label><button class="pri">Save</button></div><p class="mut sm" id="tm" role="status"></p></form></section>
+</main>
+
+<main id="plan" hidden>
+  <h1>One queue, no fixed weekdays</h1><p class="lead">You always get the session you have neglected longest, alternating upper and lower. A missed day moves to next.</p>
+  <section class="card" id="pcard"><div class="row between"><div><h2>Update Hevy</h2><p class="mut" id="pushm" role="status">Writes the next loads into your four routines. The current versions are saved first.</p></div><button class="pri" id="push">Send next loads to Hevy</button></div>
+  <div id="conf" class="row" hidden><span>This replaces the exercises and loads in all four routines.</span><button class="pri" id="yes">Replace them</button><button id="no">Cancel</button></div></section>
+  <div id="pls"></div>
+  <section class="card"><h2>How loads and volume move</h2><ul class="rules"><li>Leave 2 to 3 reps in reserve until you are back at your old loads, then 0 to 1 on accessories and 1 to 2 on the big lifts.</li><li>Hit the reps and the load goes up, in bigger jumps while you are below your old load. Miss them and it repeats.</li><li>Away for 3 weeks, the next load drops 10%. Away for 6, it drops 20%.</li><li>Two weeks in a row with 4 sessions unlock Work Capacity and the calorie surplus.</li><li>Four in a row add a set to hack squat, leg extension, leg curl, calves, hip thrust, bench and incline press. Send the loads to Hevy again when that happens.</li><li>Two weeks in a row under 3 sessions take both back.</li></ul></section>
+  <section class="card"><h2>Running and swimming</h2><p id="cwhen"></p><details><summary><b>See the 12 steps</b></summary><p class="mut">You move up only after a week where every run and swim is done. Easy means you can talk, up to about 145 bpm.</p><div class="scroll"><table class="stp"><thead><tr><th>Step</th><th>Runs</th><th>Swims</th></tr></thead><tbody id="stp"></tbody></table></div></details></section>
+</main>
+
+<main id="history" hidden>
+  <div class="row between"><h1 id="hh"></h1><input id="hq" type="search" aria-label="Filter workouts" placeholder="Filter: deadlift, Upper A"></div><div id="hl"></div><button id="more">Load older</button>
+</main>
+</div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>
