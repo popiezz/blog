@@ -152,7 +152,7 @@ function today(){
   $('cbox').hidden=!cardioOn();const st=step(),r=cardio(a,z,/run/).length,w=cardio(a,z,/swim/).length;
   $('cst').textContent=`Step ${st.step} of ${D.steps.length}. `+(st.note||'');
   $('todo').innerHTML=st.runs.map((x,i)=>`<li class="${i<r?'done':''}">Run: ${esc(x)}</li>`).join('')+st.swims.map((x,i)=>`<li class="${i<w?'done':''}">Swim: ${esc(x)}</li>`).join('');
-  $('kc').textContent=lv?'2,550':'2,300';$('food').textContent='165 g protein, 60–65 g fat. '+(lv?'Surplus is on.':'Maintenance until the first unlock.');
+  const cs=D.settings.cut_start,cut=cs&&now()>=dt(cs);$('kc').textContent=cut?'2,000':lv?'2,550':'2,300';$('food').textContent=(cut?'175':'165')+' g protein, 60–65 g fat. '+(cut?'Cutting.':(lv?'Surplus is on.':'Maintenance until the first unlock.')+(cs?' Cut starts '+fd(cs)+'.':''));
 }
 function progress(){
   const W=[];for(let i=25;i>=0;i--){const k=iso(add(mon(now()),-7*i)),n=(D.weeks.find(w=>w[0]===k)||[0,0])[1];W.push({k,v:n,t:`Week of ${fd(k)}\n${pl(n,'session')}`})}
