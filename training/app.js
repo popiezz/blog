@@ -97,7 +97,7 @@ const rng=x=>x.lo===x.hi?x.lo:x.lo+'–'+x.hi;
 function line(x){const p=prescribe(x);let l;
   if(x.k==='top')l=`${p.lb} × ${rng(x)}<br>${r5(p.lb*x.back.pct)} × ${rng(x.back)} × ${x.back.n}`;
   else if(x.k==='reps')l=`${p.reps} max, ${x.lo} × ${x.sets-1}`;
-  else if(x.k==='time')l=`${x.sets} × ${x.sec} s`;
+  else if(x.k==='time')l=x.sec>=120?`${x.sets>1?x.sets+' × ':''}${x.sec/60} min`:`${x.sets} × ${x.sec} s`;
   else if(x.k==='dist')l=`${p.lb} lb, ${x.sets} × ${x.m} m`;
   else if(x.k==='fixed')l=`${x.sets} × ${rng(x)}`;
   else l=`${p.lb} lb, ${x.sets} × ${rng(x)}`;
