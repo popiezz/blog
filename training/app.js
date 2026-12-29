@@ -233,7 +233,7 @@ async function push(){
   }catch(e){m.textContent=(done.length?'Updated '+done.join(', ')+', then stopped. ':'Nothing was changed. ')+'Hevy or Supabase '+why(e)+'.'}
   $('push').disabled=false}
 
-$('push').onclick=()=>{$('conf').hidden=false;$('yes').focus()};$('no').onclick=()=>{$('conf').hidden=true};$('yes').onclick=push;$('syncb').onclick=sync;
+$('push').onclick=()=>{$('conf').hidden=false;$('yes').focus()};$('no').onclick=()=>{$('conf').hidden=true};$('yes').onclick=push;$('syncb').onclick=()=>sb?ask():sync();
 $('lc').onclick=e=>{const b=e.target.closest('[data-l]');if(b){lift=b.dataset.l;progress()}};
 $('mc').onclick=e=>{const k=e.target.dataset.w;if(k){mw=+k;gaps()}};
 $('tk').onchange=lab;$('hq').oninput=()=>history();
@@ -255,21 +255,31 @@ async function inClaude(s){
   try{await load();stamp();$('syncb').disabled=false}catch(e){$('statt').textContent='Not connected';show('Supabase '+why(e)+'. Fix that, then reload this page.');return}
   const at=D.settings.synced_at;if(!D.settings.backfilled||!at||now()-new Date(at)>3*36e5)sync();
 }
-let chan,timer;
+let chan,timer,waiting=null;
+/* The portal cannot reach Hevy itself. The button asks an edge function to start the Claude task that copies the data. */
+const SAY={setup:'The sync button is not connected yet. Add the SYNC_TOKEN secret in Supabase.',token:'Claude refused the sync token. Generate a new one and update SYNC_TOKEN in Supabase.',limit:'Claude has hit its hourly limit for this task. Try again later.',claude:'Claude did not start the sync. Try again in a minute.',forbidden:'This account cannot start a sync.'};
+function settle(m){clearTimeout(waiting?.t);waiting=null;$('syncb').disabled=false;$('syncb').textContent='Sync now';stamp();show(m||'')}
+async function ask(){
+  $('syncb').disabled=true;$('syncb').textContent='Syncing';$('statt').textContent='Asking Claude to sync';show('');
+  waiting={at:D?.settings?.synced_at,t:setTimeout(()=>settle('The sync has not finished after 6 minutes. Check the task named Sync training data in Claude.'),36e4)};
+  const{error}=await sb.functions.invoke('sync-now',{method:'POST',body:{}});if(!waiting)return;
+  if(!error){$('statt').textContent='Claude is copying your data, about a minute';return}
+  let b={};try{b=await error.context.json()}catch{}
+  settle(b.error==='wait'?`A sync started moments ago. Wait ${b.seconds} seconds.`:SAY[b.error]||'The sync did not start. Check your connection and try again.')}
 async function portal(){
   await new Promise((ok,no)=>{const s=document.createElement('script');s.src='supabase.js';s.onload=ok;s.onerror=()=>no(new Error('the sign-in library did not load'));document.head.append(s)});
   sb=window.supabase.createClient(URL_,KEY);
   const gate=on=>{$('login').hidden=!on;$('app').hidden=on};
-  const enter=async()=>{gate(false);$('out').hidden=false;fromCache();
+  const enter=async()=>{gate(false);$('out').hidden=false;$('syncb').hidden=false;$('syncb').disabled=false;fromCache();
     try{await load();stamp()}catch(e){$('statt').textContent='Not connected';show('Supabase '+why(e)+'.');return}
-    const again=()=>{clearTimeout(timer);timer=setTimeout(()=>load().then(()=>{stamp();show('')}).catch(e=>show('The update did not load: '+why(e)+'.')),1200)};
+    const again=e=>{const k=e?.new?.key;clearTimeout(timer);timer=setTimeout(()=>load().then(()=>{const n=D.settings.sync_note;if(waiting){if(D.settings.synced_at!==waiting.at||k==='sync_note')settle(n);return}stamp();show(n)}).catch(e=>show('The update did not load: '+why(e)+'.')),1200)};
     if(chan)sb.removeChannel(chan);chan=sb.channel('training');for(const table of['workouts','activities','daily_metrics','test_results','plan_sessions','settings'])chan.on('postgres_changes',{event:'*',schema:'public',table},again);
-    let was=false;chan.subscribe(s=>{const on=s==='SUBSCRIBED';$('stat').classList.toggle('live',on);if(on&&was)again();if(on)was=true;if(!on&&D)$('statt').textContent='Reconnecting'; else if(on)stamp()})};
+    let was=false;chan.subscribe(s=>{const on=s==='SUBSCRIBED';$('stat').classList.toggle('live',on);if(on&&was)again();if(on)was=true;if(!on&&D&&!waiting)$('statt').textContent='Reconnecting'; else if(on&&!waiting)stamp()})};
   const{data}=await sb.auth.getSession();if(data.session)enter();else gate(true);
   $('login').onsubmit=async e=>{e.preventDefault();const b=$('lgb');b.disabled=true;$('lgm').textContent='';const{error}=await sb.auth.signInWithPassword({email:$('em').value.trim(),password:$('pw').value});b.disabled=false;
     if(error){$('lgm').textContent=/invalid/i.test(error.message)?'Wrong email or password.':error.message;return}$('pw').value='';enter()};
   $('out').onclick=async()=>{if(chan)sb.removeChannel(chan);await sb.auth.signOut({scope:'local'});cache.set(null);location.reload()};
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&D&&!$('app').hidden)load().then(stamp).catch(()=>{})});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&D&&!$('app').hidden)load().then(()=>{if(waiting){if(D.settings.synced_at!==waiting.at)settle(D.settings.sync_note)}else stamp()}).catch(()=>{})});
 }
 if(window.claude?.use){const hot=window.claude.hot;hot?.snapshot?.(()=>({tv:$('tv').value,hq:$('hq').value}));hot?.ready?hot.ready(inClaude):inClaude(hot?.data)}
 else portal().catch(e=>show('The portal could not start: '+e.message+'.'));
