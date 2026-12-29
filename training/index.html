@@ -25,6 +25,7 @@
     <a href="#home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Home</a>
     <a href="#calendar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.500h16v13.500H4zM4 11h16M8 3.500v5M16 3.500v5"/></svg>Calendar</a>
     <a href="#body"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-8-4.8-8-10.2A4.3 4.3 0 0 1 12 7.5a4.3 4.3 0 0 1 8 2.3C20 15.2 12 20 12 20z"/></svg>Body</a>
+    <a href="#food"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3.500v17M4 3.500v5a3 3 0 0 0 6 0v-5M17 20.500v-17c-2.500 1-4 4-4 8h4"/></svg>Food</a>
     <a href="#progress"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l5-6 4 3 7-9M15 5h5v5"/></svg>Progress</a>
     <a href="#plan"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>Plan</a>
     <a href="#history"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 7v5l3.5 2M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 0 0 0-17"/></svg>History</a>
@@ -49,6 +50,7 @@
   </div>
   <div class="flow">
     <section class="card w15" id="hwk"></section>
+    <section class="card" id="hfd" hidden></section>
     <section class="card" id="hls"></section>
     <section class="card" id="hac"></section>
   </div>
@@ -78,6 +80,28 @@
     <section class="card"><h2>Stress</h2><p class="mut">Day average, out of 100. Lower is calmer.</p><div class="ch" id="bx"></div></section>
   </div>
   <section class="card"><h2>VO2 max</h2><p class="mut" id="bop"></p><div class="ch" id="bo"></div></section>
+</main>
+
+<main id="food" hidden>
+  <h1 id="fh"></h1><p class="lead" id="fp"></p>
+  <section class="card" id="fset" hidden><div class="row between"><div><h2 id="fsh"></h2><p class="mut" id="fsp"></p></div><button class="pri" id="fcon">Connect FatSecret</button></div></section>
+  <div id="fok" hidden>
+    <div class="flow">
+      <section class="card dark" id="ftd"></section>
+      <section class="card" id="fml"></section>
+    </div>
+    <div><h2 class="big">What it means for your training</h2></div>
+    <ul class="find" id="ffd"></ul>
+    <div class="grid two">
+      <section class="card"><h2>Calories by day</h2><p class="mut" id="fkp"></p><div class="ch" id="fk"></div></section>
+      <section class="card"><h2>Protein by day</h2><p class="mut" id="frp"></p><div class="ch" id="fr"></div></section>
+    </div>
+    <section class="card"><h2>Weight</h2><p class="mut" id="fwp"></p><div class="ch" id="fw"></div>
+    <form id="wf"><h3>Log your weight and goal</h3><div class="row"><label>Weight today, kg<input id="wk" inputmode="decimal" autocomplete="off"></label><label>Goal, kg<input id="wg" inputmode="decimal" autocomplete="off"></label><button class="pri">Save to FatSecret</button></div><p class="mut sm" id="wm" role="status">FatSecret takes a goal only together with a weigh-in.</p></form></section>
+    <p class="mut sm"><!-- Begin fatsecret Platform API HTML Attribution Snippet -->
+<a href="https://platform.fatsecret.com">Powered by fatsecret Platform API</a>
+<!-- End fatsecret Platform API HTML Attribution Snippet --></p>
+  </div>
 </main>
 
 <main id="progress" hidden>

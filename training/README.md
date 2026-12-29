@@ -17,6 +17,12 @@ Home and Body read `daily_metrics.garmin`, one JSON object per day with Garmin's
 
 A row in `bills` has a first date (`anchor`) and a rhythm (`every`). When it also has `alert`, a pattern for the title of its event in the alerts calendar, that event decides the dates, moved by `alert_offset` days, and the amount if it differs by a dollar or more. An alert with a price that matches no row is shown as a bill too. Names, amounts and calendar ids live only in the database. Keep them out of this repository.
 
+## Food
+
+The Food tab and the Home food card read FatSecret live through the Supabase edge function `fatsecret`. FatSecret's terms limit keeping diary data to 24 hours, so the page holds it in memory only and nothing is written to the database or `localStorage`. The link to FatSecret at the bottom of the tab is required.
+
+The function needs the secrets `FATSECRET_KEY` and `FATSECRET_SECRET` (OAuth 1.0 consumer key and secret). The access token is in `fatsecret_auth`, which only the function can read. Targets per phase are in the setting `food_targets`, and the suggested goal weight is `goal_weight_kg`. FatSecret's API can set a goal weight, but not a calorie target.
+
 ## Sync button
 
 The page cannot read Hevy, Garmin or Google Calendar itself. `Sync now` calls the Supabase edge function `sync-now`, which starts the Claude task "Sync training data". The task copies new Hevy, Garmin and calendar data into Supabase, and the open page updates on its own. The task's token lives only in the Supabase secret `SYNC_TOKEN`.

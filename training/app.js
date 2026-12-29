@@ -32,7 +32,7 @@ const api={
   test:async(k,d,v)=>mcp?sql(`insert into test_results(key,day,value) values('${k}','${d}',${v}) on conflict(key,day) do update set value=excluded.value,note=null returning id`):rpc('save_test',{p_key:k,p_day:d,p_value:v})};
 const why=e=>({needs_reauth:'needs you to sign in again in Claude, under Connectors',server_not_connected:'is not connected in this view',approval_required:'needs your approval, and it was not given',blocked_by_policy:'is blocked for this account'}[e?.code]||'did not answer ('+String(e?.message||e).slice(0,140)+')');
 const show=m=>{if(m&&!D)$('wait').querySelector('h1').textContent='Your training did not load';$('msg').hidden=!m;$('msg').textContent=m||''};
-async function load(){const d=await api.dash();if(!d?.sessions)throw new Error('this account has no access');D=d;const n=hist.length;hist=n>D.recent.length?[...D.recent,...hist.filter(h=>!D.recent.some(r=>r.id===h.id)&&h.start<D.recent.at(-1).start)]:D.recent;cache.set(D);volume();draw()}
+async function load(){const d=await api.dash();if(!d?.sessions)throw new Error('this account has no access');D=d;const n=hist.length;hist=n>D.recent.length?[...D.recent,...hist.filter(h=>!D.recent.some(r=>r.id===h.id)&&h.start<D.recent.at(-1).start)]:D.recent;cache.set(D);volume();draw();food()}
 const slim=w=>({id:w.id,title:w.title,routine_id:w.routine_id,start_time:w.start_time,end_time:w.end_time,updated_at:w.updated_at,exercises:w.exercises.map(e=>({index:e.index,title:e.title,exercise_template_id:e.exercise_template_id,sets:e.sets.map(s=>({index:s.index,type:s.type,weight_kg:s.weight_kg,reps:s.reps,duration_seconds:s.duration_seconds,distance_meters:s.distance_meters}))}))});
 async function sync(){
   if(busy||!mcp)return;busy=true;$('syncb').disabled=true;const bad=[];
@@ -280,13 +280,13 @@ const hrvNote=()=>{const h=gd('hrv')?.hrv,b=band(),w=h?.weekly_avg_hrv_ms;return
 const rhrNote=()=>{const g=gd('stats'),a=g?.stats.last_7_days_avg_resting_hr,e=D.daily.filter(x=>x[3]!=null).at(-1);if(!a||!e||e[0]!==g.d)return'';const d=e[3]-a;return d?`${Math.abs(d)} ${d<0?'below':'above'} your 7-day average of ${a}.`:`The same as your 7-day average.`};
 
 function home(){
-  const s=next(),m=s.exercises.find(x=>['main','top'].includes(x.k))||s.exercises.find(x=>x.start!=null),p=prescribe(m),l=D.last_session[s.key],lv=level(),T0=iso(now()),w0=D.recent[0],bar=['main','top'].includes(m.k),done=w0&&iso(new Date(w0.start))===T0;
+  const s=next(),m=s.exercises.find(x=>['main','top'].includes(x.k))||s.exercises.find(x=>x.start!=null),p=prescribe(m),l=D.last_session[s.key],T0=iso(now()),w0=D.recent[0],bar=['main','top'].includes(m.k),done=w0&&iso(new Date(w0.start))===T0;
   $('hl1').textContent=(done?w0.title+' is done. ':'')+s.title+' is next.';$('hdate').textContent=now().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
   hero();
   $('nxt').innerHTML=`<div class="sp" style="align-items:flex-start"><div><h2>Up next</h2><div class="fig">${esc(s.title)}</div></div><small>${l?'Last done<br>'+fd(l):'Never<br>logged'}</small></div>
   <div>${bar?barbell(p.lb):''}<p class="sp"><b>${esc(m.t)}, ${p.lb} lb${m.k==='dist'?'':' × '+rng(m)}</b>${bar?`<span>${perSide(p.lb)}</span>`:''}</p></div>
   <ul class="mini">${s.exercises.slice(0,6).map(x=>`<li><span>${esc(x.t.replace(/ \(per side\)$/,''))}</span><b>${dose(x,prescribe(x),', then ')}</b></li>`).join('')}</ul>
-  ${s.key==='work_capacity'?`<p>${esc(s.note)}</p>`:p.fresh?'<p>Finish every set with 2 to 3 reps left.</p>':''}<a class="go" href="#plan">See all ${s.exercises.length} exercises</a>`;
+  ${s.key==='work_capacity'?`<p>${esc(s.note)}</p>`:fuel()?`<p>${fuel()}</p>`:p.fresh?'<p>Finish every set with 2 to 3 reps left.</p>':''}<a class="go" href="#plan">See all ${s.exercises.length} exercises</a>`;
 
   const N=D.daily.filter(x=>x[1]!=null).slice(-7),e=N.at(-1),g=e&&(D.garmin||[]).find(x=>x.d===e[0])?.sleep;
   if(e){const M=Math.max(...N.map(x=>+x[1])),avg=N.reduce((a,x)=>a+ +x[1],0)/N.length;
@@ -295,10 +295,11 @@ function home(){
   else $('hsl').innerHTML=none('Sleep');
   trend('hhrv','Overnight HRV',4,'ms',band(),hrvNote());trend('hrhr','Resting heart rate',3,'bpm',null,rhrNote());
 
-  const a=mon(now()),z=add(a,7),L=lifts(a,z),C=cardio(a,z),T=target(),need=lv?4:2,cs=D.settings.cut_start,cut=cs&&now()>=dt(cs);
+  const a=mon(now()),z=add(a,7),L=lifts(a,z),C=cardio(a,z),T=target(),lv=level(),need=lv?4:2,cs=D.settings.cut_start,ph=phase(),G=goals();
   $('hwk').innerHTML=head('This week',`<span class="ac"><b>${L.length} of ${T}</b> sessions</span>`)+`<div class="days">${[0,1,2,3,4,5,6].map(i=>{const k=iso(add(a,i)),l=L.find(x=>x[0]===k),c=C.find(x=>x.d.slice(0,10)===k);return`<div class="${l?'l':c?'c':''} ${k===T0?'now':''}" title="${esc(l?l[2]:c?c.name:'')}"><i></i>${add(a,i).toLocaleDateString('en-US',{weekday:'short'})}</div>`}).join('')}</div>
-  <div class="rows"><div class="sp"><span>Food today</span><span><b>${cut?'2,000':lv?'2,550':'2,300'} kcal</b>, ${cut?175:165} g protein, 60–65 g fat</span></div><div class="sp"><span>${cut?'Phase':'Calories'}</span><span>${cut?'Cutting':(lv?'Surplus':'Maintenance')+(cs?', cut starts '+fd(cs):'')}</span></div><div class="sp"><span>Next unlock</span><span>${lv===2?'Everything is unlocked':`<b>${Math.min(goodRun(),need)} of ${need} weeks</b> with 4 sessions`}</span></div></div>`;
+  <div class="rows"><div class="sp"><span>Daily target</span><span><b>${th(G.kcal)} kcal</b>, ${G.p} g protein, ${G.f} g fat</span></div><div class="sp"><span>${ph==='cut'?'Phase':'Calories'}</span><span>${ph==='cut'?'Cutting':(ph==='surplus'?'Surplus':'Maintenance')+(cs?', cut starts '+fd(cs):'')}</span></div><div class="sp"><span>Next unlock</span><span>${lv===2?'Everything is unlocked':`<b>${Math.min(goodRun(),need)} of ${need} weeks</b> with 4 sessions`}</span></div></div>`;
 
+  foodCard();
   if(w0){const h=D.last_hr?.id===w0.id?D.last_hr:null,top=(w0.ex||[]).map(x=>{const q=x.s.filter(v=>v[0]!=='w'&&v[1]&&v[2]);const b=q.reduce((m,v)=>v[1]>(m?.[1]||0)||v[1]===m?.[1]&&v[2]>m[2]?v:m,null);return b&&[x.t.replace(/ \(.*\)$/,''),b[1],b[2]]}).filter(Boolean).sort((a,b)=>b[1]-a[1]).slice(0,h?.avg?2:3),c=(a,b)=>`<div><b>${b}</b>${esc(a)}</div>`;
     $('hls').innerHTML=head('Last session',`<span class="ac">${done?'Today, '+clock(w0.start):fd(iso(new Date(w0.start)))}</span>`)+`<div class="fig m">${esc(w0.title)}</div><div class="st">${c('Time',w0.min+' min')}${h?.avg?c('Average heart rate',Math.round(h.avg)+' bpm'):''}${top.map(t=>c(t[0]+', top set',t[1]+' lb × '+t[2])).join('')}</div>`}
   else $('hls').innerHTML='<h2>Last session</h2><p class="mut">No workout logged yet.</p>';
@@ -389,8 +390,69 @@ function history(){
   $('hl').innerHTML=H.map(w=>`<details><summary><b>${esc(w.title)}</b><span class="mut">${new Date(w.start).toLocaleDateString('en-CA',{weekday:'short',month:'short',day:'numeric',year:'numeric'})}, ${w.min} min</span></summary><ul class="exs">${(w.ex||[]).map(e=>`<li><b>${esc(e.t)}</b><span class="s">${e.s.filter(s=>s[0]!=='w').map(s=>(s[1]?s[1]+' × ':'')+(s[2]??(s[3]?s[3]+' s':s[4]?s[4]+' m':'–'))).map(esc).join('<br>')}</span></li>`).join('')}</ul></details>`).join('')||`<p class="mut">No match in the ${hist.length} loaded. Load older ones to search further back.</p>`;
   $('more').hidden=hist.length>=D.count;
 }
-const V={home,calendar,body,progress(){progress();gaps()},plan,history},OLD={today:'home',gaps:'progress'};
+const V={home,calendar,body,food:foodTab,progress(){progress();gaps()},plan,history},OLD={today:'home',gaps:'progress'};
 function draw(){if(!D)return;$('wait').hidden=true;const g=location.hash.slice(1),h=OLD[g]||g,v=V[h]?h:'home';for(const k in V)$(k).hidden=k!==v;for(const a of document.querySelectorAll('nav a'))a.hash==='#'+v?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current');V[v]();if(v==='progress')tform()}
+
+/* Food. FatSecret is read live through an edge function and kept in memory only: its terms do not allow storing the diary. */
+let F=null,fAt=0,fBusy=false,fErr='';
+const th=n=>Math.round(n).toLocaleString('en-CA');
+const phase=()=>{const c=D.settings.cut_start;return c&&now()>=dt(c)?'cut':unlocked()?'surplus':'base'};
+const GOALS={base:{kcal:2300,p:165,c:270,f:62},surplus:{kcal:2550,p:165,c:332,f:62},cut:{kcal:2000,p:175,c:190,f:60}},goals=()=>(D.settings.food_targets||GOALS)[phase()];
+const FSAY={keys:'FatSecret did not accept the keys. Check FATSECRET_KEY and FATSECRET_SECRET in Supabase.',expired:'That FatSecret approval expired. Press Connect FatSecret again.',reconnect:'FatSecret no longer accepts this connection. Connect it again.',fatsecret:'FatSecret did not answer. Try again in a minute.',range:'Enter both weights in kg, between 50 and 120.',database:'The connection could not be saved. Try again.',forbidden:'This account cannot read the food diary.'};
+async function fat(body){const{data,error}=await sb.functions.invoke('fatsecret',{method:'POST',body});if(!error)return data;let b={};try{b=await error.context.json()}catch{}const e=new Error(FSAY[b.error]||'FatSecret did not load. Check your connection and try again.');e.code=b.error;throw e}
+const redraw=()=>{if(!$('home').hidden)home();else if(!$('food').hidden)foodTab()};
+async function food(force){
+  const day=iso(now());if(!sb||fBusy||!force&&F?.day===day&&now()-fAt<3e5)return;fBusy=true;
+  try{F={...await fat({day}),day};fErr=''}catch(e){fErr=e.message;if(e.code==='reconnect')F={state:'connect',day};else if(F?.day!==day)F=null}
+  fAt=+now();fBusy=false;redraw()}
+setInterval(()=>{if(D&&!document.hidden)food()},6e4);
+const eaten=()=>F.today.reduce((a,x)=>({kcal:a.kcal+x.kcal,p:a.p+x.p,c:a.c+x.c,f:a.f+x.f}),{kcal:0,p:0,c:0,f:0});
+/* Days that look fully logged: before today, and at least 1,000 kcal. */
+const logged=n=>F.days.filter(x=>x.d<F.day&&x.kcal>=1000&&gap(dt(x.d),dt(F.day))<=n),mean=(v,k)=>v.reduce((a,x)=>a+x[k],0)/v.length;
+/* A line on the next session after a day well under target. */
+function fuel(){if(F?.state!=='ok')return'';const y=logged(1)[0],G=goals();return y&&y.kcal<G.kcal*.8?`You ate ${th(y.kcal)} kcal yesterday, ${th(G.kcal-y.kcal)} under target. Keep the planned loads and stop 3 reps short.`:''}
+/* Maintenance = average intake minus what the weight trend stored or burned, at 7,700 kcal per kg. */
+function energy(){
+  const v=logged(28),w=F.weights.filter(x=>gap(dt(x.d),dt(F.day))<=28);if(v.length<14||w.length<3||gap(dt(w[0].d),dt(w.at(-1).d))<14)return{need:Math.max(0,14-v.length),w};
+  const X=w.map(x=>gap(dt(w[0].d),dt(x.d))),mx=X.reduce((a,b)=>a+b,0)/X.length,my=mean(w,'kg'),s=X.reduce((a,x,i)=>a+(x-mx)*(w[i].kg-my),0)/X.reduce((a,x)=>a+(x-mx)**2,0),kept=mean(v,'kcal')-s*7700;
+  /* aim per week, as a share of bodyweight: hold, slow gain, moderate loss */
+  const aim={base:0,surplus:.0025,cut:-.006}[phase()]*my;return{rate:s*7,keep:kept,eat:Math.round((kept+aim*1100)/50)*50}}
+function advice(){
+  const G=goals(),v=logged(7),o=[],kg=F.weights.at(-1)?.kg||D.settings.bodyweight_lb/2.2046226,min=Math.round(kg*1.6/5)*5,f=fuel(),E=energy();
+  if(f)o.push(['Low fuel for the next session',f]);
+  if(v.length<3)o.push(['Log 3 full days first',`${v.length} of the last 7 days ${v.length===1?'has':'have'} at least 1,000 kcal. Shorter days are treated as not fully logged.`]);
+  else{const k=mean(v,'kcal'),p=mean(v,'p'),d=k-G.kcal;
+    o.push(p<min?[`Protein is low: ${Math.round(p)} g`,`Below about ${min} g a day, muscle gain is likely held back. Your target is ${G.p} g.`]:[`Protein is ${p>=G.p*.95?'on target':'enough to grow'}: ${Math.round(p)} g`,p>=G.p*.95?`Your target is ${G.p} g.`:`Past the ${min} g that matters most. ${G.p} g is the safer upper end.`]);
+    o.push(Math.abs(d)<=G.kcal*.1?[`Calories are on target: ${th(k)}`,'Follow the plan as written.']:d<0?[`${th(-d)} kcal under target`,phase()==='cut'?'That is a steeper cut than planned. Expect strength to slip if it lasts.':'Hold your sets where they are. If a lift stalls, eat more before you change the plan.']:[`${th(d)} kcal over target`,phase()==='cut'?'The cut will stall at this level.':'More than muscle gain needs. The rest is stored as fat.'])}
+  if(E.eat)o.push([Math.abs(E.eat-G.kcal)<=100?`${th(G.kcal)} kcal still fits`:`Your data points to ${th(E.eat)} kcal`,`Your weight is moving ${E.rate>=0?'+':'−'}${Math.abs(E.rate).toFixed(2)} kg a week, which puts maintenance near ${th(Math.round(E.keep/50)*50)}.`]);
+  else o.push(['Your real maintenance is not known yet',`It needs 14 full days of food${E.need?', '+E.need+' to go,':''} and at least 3 weigh-ins over 2 weeks. You have ${pl(E.w.length,'weigh-in')}.`]);
+  return o}
+const mrow=(n,v,g,u)=>`<div><div class="sp"><span>${n}</span><b>${th(v)} of ${th(g)}${u}</b></div>${me(v/g*100)}</div>`;
+function foodCard(){
+  const c=$('hfd');c.hidden=!sb||F?.state!=='ok';if(c.hidden)return;const e=eaten(),G=goals(),left=G.kcal-e.kcal;
+  c.innerHTML=head('Food today','<span class="ac"><a href="#food">Details</a></span>')+`<div class="un"><span class="fig">${th(Math.abs(left))}</span><small>kcal ${left>=0?'left':'over'}</small></div><div class="mac">${mrow('Calories',e.kcal,G.kcal,'')}${mrow('Protein',e.p,G.p,' g')}${mrow('Fat',e.f,G.f,' g')}</div>`}
+function foodTab(){
+  const ok=F?.state==='ok',s=!sb?'site':F?F.state:fErr?'error':'wait',T={site:['Food is on your site','FatSecret connects to the training site only, not to this copy in Claude.'],error:['Food did not load',fErr],wait:['Loading your food diary',''],setup:['FatSecret needs its keys','Add FATSECRET_KEY and FATSECRET_SECRET to the Edge Function secrets in Supabase, then reload.'],connect:['Connect your food diary','You approve it once on FatSecret. This site then shows what you log in the app.']}[s];
+  $('fok').hidden=!ok;$('fset').hidden=ok;
+  if(!ok){$('fh').textContent='Food';$('fp').textContent='';$('fsh').textContent=T[0];$('fsp').textContent=s==='connect'&&fErr?fErr:T[1];$('fcon').hidden=s!=='connect';return}
+  const G=goals(),e=eaten(),left=G.kcal-e.kcal,D30=Array.from({length:30},(_,i)=>{const d=iso(add(dt(F.day),i-29));return{d,x:d===F.day?(F.today.length?e:null):F.days.find(x=>x.d===d)}}),v=logged(7);
+  $('fh').textContent=left>=0?`${th(left)} kcal left today`:`${th(-left)} kcal over today`;
+  $('fp').textContent=`${{base:'Maintenance',surplus:'Surplus',cut:'Cut'}[phase()]} target: ${th(G.kcal)} kcal, ${G.p} g protein.${fErr?' '+fErr:''}`;
+  $('ftd').innerHTML=`<h2>Today</h2><div class="un"><span class="fig xl">${th(e.kcal)}</span><small>of ${th(G.kcal)} kcal</small></div><div class="acc">${mrow('Protein',e.p,G.p,' g')}${mrow('Carbs',e.c,G.c,' g')}${mrow('Fat',e.f,G.f,' g')}</div>`;
+  const M=[...new Set(F.today.map(x=>x.m))];
+  $('fml').innerHTML='<h2>Logged today</h2>'+(M.map(m=>{const L=F.today.filter(x=>x.m===m);return`<div class="meal"><div class="sp"><b>${esc(m)}</b><b>${th(L.reduce((a,x)=>a+x.kcal,0))} kcal</b></div><ul>${L.map(x=>`<li class="sp"><span>${esc(x.n)}</span><span>${th(x.kcal)}, ${Math.round(x.p)} g protein</span></li>`).join('')}</ul></div>`}).join('')||'<p class="mut">Nothing yet. What you log in the FatSecret app shows up here within 5 minutes.</p>');
+  $('ffd').innerHTML=advice().map(([a,b])=>`<li><b>${a}</b>${b}</li>`).join('');
+  const ch=(id,k,u,g)=>bars($(id),D30.map(({d,x})=>({k:d,v:x?Math.round(x[k]):0,t:fd(d)+'\n'+(x?th(x[k])+u:'Nothing logged')})),{color:'var(--body)',days:true,wide:true,ref:g,refn:'Target '+th(g),label:(k==='p'?'Protein':'Calories')+' by day, last 30 days'});
+  $('fkp').textContent=v.length?`Average ${th(mean(v,'kcal'))} over ${pl(v.length,'full day')} in the last week.`:'No full day logged in the last week.';$('frp').textContent=v.length?`Average ${Math.round(mean(v,'p'))} g over the same days.`:'';
+  ch('fk','kcal',' kcal',G.kcal);ch('fr','p',' g',G.p);
+  const W=F.weights,l=W.at(-1);$('fwp').textContent=(l?`Last ${l.kg.toFixed(1)} kg on ${fd(l.d)}. `:'')+(F.goal?`Your FatSecret goal is ${F.goal.toFixed(1)} kg.`:'');
+  lineChart($('fw'),W.map(x=>({k:x.d,v:+x.kg.toFixed(1),t:fd(x.d)+'\n'+x.kg.toFixed(1)+' kg'})),{color:'var(--body)',h:210,days:true,label:'Weight by day'});
+  if(!$('wg').value&&document.activeElement!==$('wg'))$('wg').value=D.settings.goal_weight_kg||F.goal||'';
+}
+$('fcon').onclick=async()=>{const b=$('fcon');b.disabled=true;try{location.href=(await fat({action:'start'})).url}catch(e){$('fsp').textContent=e.message;b.disabled=false}};
+$('wf').onsubmit=async e=>{e.preventDefault();const n=i=>parseFloat($(i).value.replace(',','.')),k=n('wk'),g=n('wg'),m=$('wm');
+  if(!(k>=50&&k<=120&&g>=50&&g<=120)){m.textContent=FSAY.range;return}
+  m.textContent='Saving';try{const r=await fat({action:'weight',kg:k,goal:g,day:iso(now())});$('wk').value='';await food(true);m.textContent=`Saved. FatSecret now has ${r.kg.toFixed(1)} kg and a goal of ${r.goal.toFixed(1)} kg.`}catch(x){m.textContent='Not saved. '+x.message}};
 
 /* Hevy update */
 const kg=l=>+(l/2.2046226).toFixed(4);
@@ -428,7 +490,7 @@ $('tf').onsubmit=async e=>{e.preventDefault();const s=D.standards.find(s=>s.key=
   m.textContent='Saving';try{await api.test(s.key,d,v);$('tv').value='';await load();m.textContent='Saved.'}catch(x){m.textContent='Not saved. Supabase '+why(x)+'.'}};
 $('cg').onclick=e=>{const b=e.target.closest('[data-d]');if(b){pick=b.dataset.d;agenda();$('cag').scrollIntoView({block:'nearest',behavior:'smooth'})}};$('cag').onclick=e=>{if(e.target.closest('#cback')){pick=null;agenda()}};$('cprev').onclick=()=>turn(-1);$('cnext').onclick=()=>turn(1);
 addEventListener('hashchange',()=>{draw();scrollTo(0,0)});
-let rt,rw=0;const ro=new ResizeObserver(()=>{if(innerWidth===rw)return;rw=innerWidth;clearTimeout(rt);rt=setTimeout(()=>{if(!D)return;if(!$('progress').hidden)progress();else if(!$('body').hidden)body();else if(!$('home').hidden)home()},120)});ro.observe(document.body);
+let rt,rw=0;const ro=new ResizeObserver(()=>{if(innerWidth===rw)return;rw=innerWidth;clearTimeout(rt);rt=setTimeout(()=>{if(!D)return;if(!$('progress').hidden)progress();else if(!$('body').hidden)body();else if(!$('food').hidden)foodTab();else if(!$('home').hidden)home()},120)});ro.observe(document.body);
 
 function fromCache(){const c=cache.get();if(c?.sessions){D=c;hist=D.recent;volume();draw();$('statt').textContent='Showing the last copy'}}
 async function inClaude(s){
@@ -450,11 +512,14 @@ async function ask(){
   if(!error){$('statt').textContent='Claude is copying your data, about a minute';return}
   let b={};try{b=await error.context.json()}catch{}
   settle(b.error==='wait'?`A sync started moments ago. Wait ${b.seconds} seconds.`:SAY[b.error]||'The sync did not start. Check your connection and try again.')}
+/* FatSecret sends the browser back here with a one-time code. It leaves the address bar at once. */
+let back=null;{const q=new URLSearchParams(location.search);if(q.get('oauth_token')){back={action:'finish',token:q.get('oauth_token'),verifier:q.get('oauth_verifier')};window.history.replaceState(null,'',location.pathname+'#food')}}
 async function portal(){
   await new Promise((ok,no)=>{const s=document.createElement('script');s.src='supabase.js';s.onload=ok;s.onerror=()=>no(new Error('the sign-in library did not load'));document.head.append(s)});
   sb=window.supabase.createClient(URL_,KEY);
   const gate=on=>{$('login').hidden=!on;$('app').hidden=on};
   const enter=async()=>{gate(false);$('out').hidden=false;$('syncb').hidden=false;$('syncb').disabled=false;fromCache();
+    if(back){const b=back;back=null;fBusy=true;let m='';try{await fat(b)}catch(e){m=e.message}fBusy=false;if(m)show(m)}
     try{await load();stamp()}catch(e){$('statt').textContent='Not connected';show('Supabase '+why(e)+'.');return}
     const again=e=>{const k=e?.new?.key;clearTimeout(timer);timer=setTimeout(()=>load().then(()=>{const n=D.settings.sync_note;if(waiting){if(D.settings.synced_at!==waiting.at||k==='sync_note')settle(n);return}stamp();show(n)}).catch(e=>show('The update did not load: '+why(e)+'.')),1200)};
     if(chan)sb.removeChannel(chan);chan=sb.channel('training');for(const table of['workouts','activities','daily_metrics','test_results','plan_sessions','settings','bills'])chan.on('postgres_changes',{event:'*',schema:'public',table},again);
