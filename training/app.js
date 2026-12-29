@@ -106,6 +106,8 @@ function prescribe(x){
   if(x.k==='reps'){const h=(D.lifts[x.id]||[]).filter(p=>gap(dt(p[0]),now())<60).slice(-4).map(p=>p[1]);return{reps:Math.max(x.start,...(h.length?h:[0])),fresh}}
   if(x.start==null)return{fresh};
   if(fresh)return{lb:x.start,fresh};
+  /* reset: the date the start weight was set by hand. It wins until a later session is logged. */
+  if(x.reset&&l.d<=x.reset)return{lb:x.start,note:'Set to '+x.start};
   const w=l.s.filter(s=>s[0]!=null);if(!w.length)return{lb:x.start,fresh:true};
   let lb=Math.max(...w.map(s=>s[0]));const top=w.filter(s=>s[0]===lb),reps=top.map(s=>s[1]||0),away=gap(dt(l.d),now()),inc=x.inc||5;
   if(away>=21){const c=away>=42?.8:.9;return{lb:Math.max(inc,lb-Math.ceil(lb*(1-c)/inc)*inc),note:'Down '+(away>=42?20:10)+'% after '+away+' days away'}}
