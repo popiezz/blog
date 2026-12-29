@@ -69,9 +69,9 @@ const lifts=(a,b)=>D.week_sessions.filter(x=>dt(x[0])>=a&&dt(x[0])<b);
 const cardio=(a,b,re)=>D.cardio.filter(x=>dt(x.d)>=a&&dt(x.d)<b&&(!re||re.test(x.type)));
 function level(){let good=0,low=0,l=0;for(let w=P0();w<mon(now());w=add(w,7)){const n=lifts(w,add(w,7)).length;good=n>=4?good+1:0;low=n<3?low+1:0;if(low>=2)l=0;if(good>=2)l=Math.max(l,1);if(good>=4)l=2}return l}
 const unlocked=()=>level()>=1;
-function volume(){if(level()<2)return;for(const p of D.sessions)for(const x of p.exercises){if(x.up)x.sets=x.up;if(x.back?.up)x.back.n=x.back.up}}
+function volume(){if(D.settings.swim_paused)for(const s of D.steps)s.swims=[];if(level()<2)return;for(const p of D.sessions)for(const x of p.exercises){if(x.up)x.sets=x.up;if(x.back?.up)x.back.n=x.back.up}}
 const target=()=>+mon(now())===+mon(P0())?3:unlocked()?5:4;
-const CS=()=>dt(D.settings.cardio_start||D.settings.plan_start||'2026-12-28'),cardioOn=()=>mon(now())>=mon(CS());
+const CS=()=>dt(D.settings.cardio_start||D.settings.plan_start||'2026-12-28'),cardioOn=()=>level()>=2&&mon(now())>=mon(CS());
 function step(){let s=1;for(let w=mon(CS());w<mon(now());w=add(w,7)){const c=D.steps[s-1],r=cardio(w,add(w,7),/run/).length,k=cardio(w,add(w,7),/swim/).length;if(r>=c.runs.length&&k>=c.swims.length)s=Math.min(D.steps.length,s+1);else if(!r&&!k)s=Math.max(1,s-1)}return D.steps[s-1]}
 function next(){
   const wk=lifts(mon(now()),add(mon(now()),7)),by=k=>D.sessions.find(s=>s.key===k),L=D.last_session;
@@ -173,11 +173,11 @@ function mavg(n){const a=add(mon(now()),-7*n),o={};for(const[w,m,s]of D.muscles)
 const hb=(n,v,M,k,bad,t)=>`<div class="b"><span>${n}</span><div class="t"><div class="f ${bad?'bad':''}" style="width:${v/M*100}%"></div><div class="k" style="left:${k/M*100}%"></div></div><span class="v">${t}</span></div>`;
 function gaps(){
   const N=now(),last=id=>D.last_ex[id]?.d||null,ld=re=>D.cardio.filter(x=>re.test(x.type)).at(-1)?.d||null;
-  const S=[['Deadlift',last('C6272009')],['Squat',[last('1E42FD5F'),last('D04AC939')].filter(Boolean).sort().at(-1)||null],['Overhead press',last('7B8D84E8')],['Barbell row',last('55E6546F')],['Bench press',last('79D0BB3A')],['Pull-ups',last('1B2B1E7C')],...(cardioOn()?[['Run',ld(/run/)],['Swim',ld(/swim/)]]:[])].map(([n,d])=>({n,v:d?gap(dt(d),N):null})).sort((a,b)=>(b.v??999)-(a.v??999));
+  const S=[['Deadlift',last('C6272009')],['Squat',[last('1E42FD5F'),last('D04AC939')].filter(Boolean).sort().at(-1)||null],['Overhead press',last('7B8D84E8')],['Barbell row',last('55E6546F')],['Bench press',last('79D0BB3A')],['Pull-ups',last('1B2B1E7C')],...(cardioOn()?[['Run',ld(/run/)],...(D.settings.swim_paused?[]:[['Swim',ld(/swim/)]])]:[])].map(([n,d])=>({n,v:d?gap(dt(d),N):null})).sort((a,b)=>(b.v??999)-(a.v??999));
   const late=S.filter(s=>s.v==null||s.v>14),M=Math.max(30,...S.map(s=>s.v||0));
   $('gh').textContent=late.length?(late[0].v==null?`${late[0].n}: never logged`:`${late[0].n}: ${late[0].v} days without it`):'Nothing is being neglected';
   $('since').innerHTML=S.map(s=>hb(s.n,s.v??M,M,14,!(s.v<=14),s.v??'–')).join('')+'<div class="key"><span><i style="background:var(--red)"></i>Neglected</span><span><i style="background:var(--blue)"></i>Current</span></div>';
-  $('cn').textContent=cardioOn()?'':'Running and swimming are left out until '+CS().toLocaleDateString('en-CA',{month:'long',day:'numeric'})+', on purpose.';
+  $('cn').textContent=cardioOn()?'':'Running is left out on purpose until you have four straight weeks of 4 sessions.';
   const r=lifts(add(N,-90),add(N,1)),up=r.filter(x=>/^upper/.test(x[1]||'')).length,lo=r.filter(x=>/^lower/.test(x[1]||'')).length,low=mavg(4).filter(x=>x.v<10).sort((a,b)=>a.v-b.v),F=[];
   if(up+lo&&Math.abs(up-lo)>2)F.push([`${up} upper days, ${lo} lower days`,`Last 90 days. ${lo<up?'Legs are what you skip.':'Upper body is what you skip.'}`]);
   if(low.length)F.push([`${low.length} of ${MU.length} muscles under 10 sets`,`Lowest over 4 weeks: ${low.slice(0,3).map(x=>mn(x.m).toLowerCase()+' '+x.v.toFixed(1)).join(', ')} a week.`]);
@@ -197,7 +197,7 @@ function plan(){
   const n=next().key,st=step().step,open=[...document.querySelectorAll('#pls details[open]')].map(d=>d.dataset.k);
   $('pcard').hidden=!!sb;
   $('pls').innerHTML=D.sessions.map(s=>`<details data-k="${s.key}" ${open.length?open.includes(s.key)?'open':'':s.key===n?'open':''}><summary><b>${esc(s.title)}</b><span class="mut">${esc(s.note)}</span>${s.key===n?'<span class="tag">Next</span>':s.key==='work_capacity'&&!unlocked()?'<span class="tag off">Locked</span>':''}</summary><ul class="exs">${s.exercises.map(line).join('')}</ul></details>`).join('');
-  $('cwhen').textContent=cardioOn()?'':'Off until '+CS().toLocaleDateString('en-CA',{month:'long',day:'numeric',year:'numeric'})+'. Until then the only target is gym sessions.';
+  $('cwhen').textContent=cardioOn()?'':'Off until you have four straight weeks of 4 gym sessions, '+CS().toLocaleDateString('en-CA',{month:'long',day:'numeric',year:'numeric'})+' at the earliest. Runs are outdoors.'+(D.settings.swim_paused?' Swimming is paused.':'');
   $('stp').innerHTML=D.steps.map(s=>`<tr class="${s.step===st&&cardioOn()?'cur':''}"><td>${s.step}</td><td>${s.runs.map(esc).join('<br>')}</td><td>${s.swims.map(esc).join('<br>')}</td></tr>`).join('');
 }
 function history(){
